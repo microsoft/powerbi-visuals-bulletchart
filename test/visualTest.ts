@@ -364,6 +364,30 @@ describe("BulletChart", () => {
                 );
             });
         });
+        describe("Legend", () => {
+            it("underline color matches the text color", () => {
+                const labelColor: string = "#FF0000";
+
+                dataView.metadata.objects = {
+                    legend: {
+                        show: true,
+                        fontUnderline: true,
+                        labelColor: { solid: { color: labelColor } },
+                    },
+                };
+
+                visualBuilder.updateFlushAllD3Transitions(dataView);
+
+                const legendTexts = Array.from(visualBuilder.element.querySelectorAll<SVGElement>(".legendItem text"));
+                expect(legendTexts.length).toBeGreaterThan(0);
+
+                legendTexts.forEach((text) => {
+                    expect(areColorsEqual(text.style.fill, labelColor)).toBeTrue();
+                    expect(text.style.textDecorationColor).not.toBe("");
+                    expect(areColorsEqual(text.style.textDecorationColor, labelColor)).toBeTrue();
+                });
+            });
+        });
     });
 
     describe("Orientation", () => {
