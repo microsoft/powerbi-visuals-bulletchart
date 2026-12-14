@@ -383,6 +383,7 @@ describe("BulletChart", () => {
 
                 legendTexts.forEach((text) => {
                     expect(areColorsEqual(text.style.fill, labelColor)).toBeTrue();
+                    expect((text.parentElement as unknown as SVGElement).style.textDecorationLine).toBe("underline");
                     expect(text.style.textDecorationColor).not.toBe("");
                     expect(areColorsEqual(text.style.textDecorationColor, labelColor)).toBeTrue();
                 });
