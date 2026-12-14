@@ -1,3 +1,7 @@
+## 2.6.2
+### Bug fixes
+* Fix legend underline color not matching the legend text color
+
 ## 2.6.1
 ### Bug fixes
 * Fix category labels and measure unit text overlap when font size increases
