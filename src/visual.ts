@@ -1563,17 +1563,13 @@ export class BulletChart implements IVisual {
         this.legend.drawLegend(legendDataObject, this.layout.viewport);
         positionChartArea(this.bulletBody, this.legend);
 
-        const legendLabelColor: string = this.visualSettings.legend.labelColor.value.value;
-
         d3Select(this.root)
             .selectAll(BulletChart.LegendItemSelector.selectorName)
             .style("font-weight", this.visualSettings.legend.font.bold.value ? "bold" : "normal")
             .style("font-style", this.visualSettings.legend.font.italic.value ? "italic" : "normal")
-            .style("text-decoration", this.visualSettings.legend.font.underline.value ? "underline" : "none")
-            // SVG text is colored by "fill", but the underline uses text-decoration-color, so it has to be set explicitly
-            .style("text-decoration-color", legendLabelColor)
+            // The underline is painted with the fill of the element that declares it, so set it on the text
             .select("text")
-            .style("text-decoration-color", legendLabelColor);
+            .style("text-decoration", this.visualSettings.legend.font.underline.value ? "underline" : "none");
     }
 
     private drawAxisAndLabelsForVerticalOrientation(model: BulletChartModel, reversed: boolean, labelsStartPosition: number) {
