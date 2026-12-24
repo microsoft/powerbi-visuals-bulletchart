@@ -2,6 +2,10 @@
 ### Bug fixes
 * Fix legend underline color not matching the legend text color
 
+### Other
+* Update API to 5.11.2
+* Fix vulnerable dev dependencies
+
 ## 2.6.1
 ### Bug fixes
 * Fix category labels and measure unit text overlap when font size increases
