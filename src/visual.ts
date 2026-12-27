@@ -1248,7 +1248,7 @@ export class BulletChart implements IVisual {
         const labelExtent: number = this.settings.labels.show.value ? this.BarSize / 2 + 2 * this.baselineDelta : 0;
 
         const lastRowHeight: number = Math.max(
-            this.BarSize + axisExtent,
+            this.BarSize + Math.max(axisExtent, this.highContrastStrokeWidth / 2),
             markerExtent,
             labelExtent,
             this.data.measureUnitsRowHeight);

@@ -204,26 +204,40 @@ describe("BulletChart", () => {
             expect(contentHeight - lastBarBottom).toBeLessThanOrEqual(20);
         });
 
-        it("horizontal content should not clip markers or labels below a thin bar", () => {
-            dataView = defaultDataViewBuilder.getDataView([
-                BulletChartData.ColumnCategory,
-                BulletChartData.ColumnValue,
-                BulletChartData.ColumnTargetValue2,
-            ]);
-            dataView.metadata.objects = {
-                axis: { axis: false },
-                general: { barSize: 1 },
-                labels: { fontSize: 30 },
-            };
+        [
+            { name: "second target markers", selector: "line.target2", labels: { show: false } },
+            { name: "category labels", selector: "text.categoryLabel", labels: { fontSize: 30 } },
+        ].forEach(({ name, selector, labels }) => {
+            it(`horizontal content should not clip ${name} below a thin bar`, () => {
+                dataView.metadata.objects = {
+                    axis: { axis: false },
+                    general: { barSize: 1 },
+                    values: { targetValue2: 5 },
+                    labels,
+                };
+                visualBuilder.updateFlushAllD3Transitions(dataView);
+
+                const contentHeight: number = parseFloat(visualBuilder.mainElement.getAttribute("height"));
+                const elements: SVGGraphicsElement[] = Array.from(visualBuilder.mainElement.querySelectorAll(selector));
+                const lowestBottom: number = Math.max(...elements.map((e) => e.getBBox().y + e.getBBox().height));
+
+                expect(elements.length).toBeGreaterThan(0);
+                expect(contentHeight).toBeGreaterThanOrEqual(lowestBottom);
+            });
+        });
+
+        it("horizontal content should include the high contrast outline of the last bar", () => {
+            visualBuilder.visualHost.colorPalette.isHighContrast = true;
+            visualBuilder.visualHost.colorPalette.background = { value: "#000000" };
+            visualBuilder.visualHost.colorPalette.foreground = { value: "#ff00ff" };
+            dataView.metadata.objects = { axis: { axis: false }, labels: { show: false } };
             visualBuilder.updateFlushAllD3Transitions(dataView);
 
             const contentHeight: number = parseFloat(visualBuilder.mainElement.getAttribute("height"));
-            const elements: SVGGraphicsElement[] = Array.from(
-                visualBuilder.mainElement.querySelectorAll("line.target2, text.categoryLabel"));
-            const lowestBottom: number = Math.max(...elements.map((e) => e.getBBox().y + e.getBBox().height));
+            const lastBarBottom: number = Math.max(...Array.from(visualBuilder.rangeRects).map(
+                (e: Element) => parseFloat(e.getAttribute("y")) + parseFloat(e.getAttribute("height"))));
 
-            expect(elements.length).toBeGreaterThan(0);
-            expect(contentHeight).toBeGreaterThanOrEqual(lowestBottom);
+            expect(contentHeight).toBeGreaterThanOrEqual(lastBarBottom + 0.5);
         });
 
         it("vertical bars should be spaced by bar size plus default padding", () => {
