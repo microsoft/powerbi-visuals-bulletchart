@@ -200,7 +200,11 @@ describe("BulletChart", () => {
             const lastBarBottom: number = Math.max(...rects.map(
                 (e) => parseFloat(e.getAttribute("y")) + parseFloat(e.getAttribute("height"))));
             const contentHeight: number = parseFloat(visualBuilder.mainElement.getAttribute("height"));
+            const svgTop: number = visualBuilder.mainElement.getBoundingClientRect().top;
+            const lastAxisBottom: number = Math.max(...Array.from(visualBuilder.mainElement.querySelectorAll("g.axis"))
+                .map((e) => e.getBoundingClientRect().bottom - svgTop));
 
+            expect(contentHeight).toBeGreaterThanOrEqual(lastAxisBottom);
             expect(contentHeight - lastBarBottom).toBeLessThanOrEqual(20);
         });
 
