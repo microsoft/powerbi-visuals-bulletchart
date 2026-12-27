@@ -1234,6 +1234,10 @@ export class BulletChart implements IVisual {
 
     /** The height ends at whatever is drawn below the last bar, so rows that fit don't scroll. */
     private getHorizontalContentHeight(): number {
+        if (!this.data.bars.length) {
+            return 0;
+        }
+
         let axisExtent: number = 0;
         if (this.settings.axis.axis.value) {
             // Tick mark and padding (9px) plus the label, for large axis fonts.
@@ -1254,7 +1258,7 @@ export class BulletChart implements IVisual {
             this.data.measureUnitsRowHeight);
 
         return BulletChart.YMarginHorizontal
-            + Math.max(0, this.data.bars.length - 1) * this.data.spaceRequiredForBarHorizontally
+            + (this.data.bars.length - 1) * this.data.spaceRequiredForBarHorizontally
             + lastRowHeight;
     }
 

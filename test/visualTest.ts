@@ -240,6 +240,15 @@ describe("BulletChart", () => {
             expect(contentHeight).toBeGreaterThanOrEqual(lastBarBottom + 0.5);
         });
 
+        it("horizontal content should have no height when there are no bars", () => {
+            dataView.categorical.categories[0].values = [];
+            dataView.categorical.values.forEach((column) => column.values = []);
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            expect(visualBuilder.rangeRects.length).toBe(0);
+            expect(parseFloat(visualBuilder.mainElement.getAttribute("height"))).toBe(0);
+        });
+
         it("vertical bars should be spaced by bar size plus default padding", () => {
             dataView.metadata.objects = {
                 orientation: { orientation: BulletChartOrientation.VerticalTop },
