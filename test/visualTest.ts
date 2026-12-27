@@ -240,6 +240,22 @@ describe("BulletChart", () => {
             expect(contentHeight).toBeGreaterThanOrEqual(lastBarBottom + 0.5);
         });
 
+        it("horizontal content should not reserve space for an absent second target marker", () => {
+            dataView.metadata.objects = {
+                axis: { axis: false },
+                general: { barSize: 1 },
+                labels: { show: false },
+            };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            const contentHeight: number = parseFloat(visualBuilder.mainElement.getAttribute("height"));
+            const lastBarBottom: number = Math.max(...Array.from(visualBuilder.rangeRects).map(
+                (e: Element) => parseFloat(e.getAttribute("y")) + parseFloat(e.getAttribute("height"))));
+
+            expect(visualBuilder.mainElement.querySelectorAll("line.target2").length).toBe(0);
+            expect(contentHeight).toBe(lastBarBottom);
+        });
+
         it("horizontal content should have no height when there are no bars", () => {
             dataView.categorical.categories[0].values = [];
             dataView.categorical.values.forEach((column) => column.values = []);
