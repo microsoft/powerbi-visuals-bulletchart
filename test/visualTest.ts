@@ -252,8 +252,13 @@ describe("BulletChart", () => {
             const lastBarBottom: number = Math.max(...Array.from(visualBuilder.rangeRects).map(
                 (e: Element) => parseFloat(e.getAttribute("y")) + parseFloat(e.getAttribute("height"))));
 
+            const valueBottom: number = Math.max(...Array.from(visualBuilder.valueRects).map(
+                (e: Element) => parseFloat(e.getAttribute("y")) + parseFloat(e.getAttribute("height"))
+                    + parseFloat(getComputedStyle(e).strokeWidth) / 2));
+
             expect(visualBuilder.mainElement.querySelectorAll("line.target2").length).toBe(0);
-            expect(contentHeight).toBe(lastBarBottom);
+            expect(contentHeight).toBeGreaterThanOrEqual(valueBottom);
+            expect(contentHeight).toBeLessThanOrEqual(lastBarBottom + 1);
         });
 
         it("horizontal content should have no height when there are no bars", () => {

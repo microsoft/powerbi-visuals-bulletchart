@@ -160,6 +160,8 @@ export class BulletChart implements IVisual {
     private static MaxMeasureUnitWidth: number = BulletChart.MaxLabelWidth - 20;
     private static SubtitleMargin: number = 10;
     private static SecondTargetLineSize: number = 7;
+    // Room for the outlines of the last bar, which are stroked beyond the bar size.
+    private static BottomStrokePadding: number = 1;
     private static FontFamily: string = "Segoe UI";
     private static LabelHeightRatio: number = 1.4;
     private static MeasureUnitVerticalShift: number = 12;
@@ -1253,7 +1255,7 @@ export class BulletChart implements IVisual {
         const labelExtent: number = this.settings.labels.show.value ? this.BarSize / 2 + 2 * this.baselineDelta : 0;
 
         const lastRowHeight: number = Math.max(
-            this.BarSize + Math.max(axisExtent, this.highContrastStrokeWidth / 2),
+            this.BarSize + Math.max(axisExtent, BulletChart.BottomStrokePadding),
             markerExtent,
             labelExtent,
             this.data.measureUnitsRowHeight);
