@@ -1243,7 +1243,15 @@ export class BulletChart implements IVisual {
             }
         }
 
-        const lastRowHeight: number = Math.max(this.BarSize + axisExtent, this.data.measureUnitsRowHeight);
+        // With the axis hidden, markers and labels can reach below a thin bar. Both are centered on it.
+        const markerExtent: number = this.BarSize / 2 + BulletChart.SecondTargetLineSize + 1;
+        const labelExtent: number = this.settings.labels.show.value ? this.BarSize / 2 + 2 * this.baselineDelta : 0;
+
+        const lastRowHeight: number = Math.max(
+            this.BarSize + axisExtent,
+            markerExtent,
+            labelExtent,
+            this.data.measureUnitsRowHeight);
 
         return BulletChart.YMarginHorizontal
             + Math.max(0, this.data.bars.length - 1) * this.data.spaceRequiredForBarHorizontally

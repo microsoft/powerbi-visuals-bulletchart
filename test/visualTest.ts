@@ -204,6 +204,28 @@ describe("BulletChart", () => {
             expect(contentHeight - lastBarBottom).toBeLessThanOrEqual(20);
         });
 
+        it("horizontal content should not clip markers or labels below a thin bar", () => {
+            dataView = defaultDataViewBuilder.getDataView([
+                BulletChartData.ColumnCategory,
+                BulletChartData.ColumnValue,
+                BulletChartData.ColumnTargetValue2,
+            ]);
+            dataView.metadata.objects = {
+                axis: { axis: false },
+                general: { barSize: 1 },
+                labels: { fontSize: 30 },
+            };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            const contentHeight: number = parseFloat(visualBuilder.mainElement.getAttribute("height"));
+            const elements: SVGGraphicsElement[] = Array.from(
+                visualBuilder.mainElement.querySelectorAll("line.target2, text.categoryLabel"));
+            const lowestBottom: number = Math.max(...elements.map((e) => e.getBBox().y + e.getBBox().height));
+
+            expect(elements.length).toBeGreaterThan(0);
+            expect(contentHeight).toBeGreaterThanOrEqual(lowestBottom);
+        });
+
         it("vertical bars should be spaced by bar size plus default padding", () => {
             dataView.metadata.objects = {
                 orientation: { orientation: BulletChartOrientation.VerticalTop },
