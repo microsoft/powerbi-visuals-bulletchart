@@ -234,6 +234,17 @@ export class BulletChart implements IVisual {
             : this.BarSize + BulletChart.BarPaddingVerticalDefault;
     }
 
+    private get BarStrideVertical(): number {
+        // In the default layout the padding already leaves room for the bar itself.
+        const isDefaultLayout: boolean = !this.visualSettings.general.customBarSpacing.value
+            && this.visualSettings.axis.axis.value
+            && !this.visualSettings.syncAxis.showMainAxis.value;
+
+        return isDefaultLayout
+            ? this.SpaceRequiredForBarVertically
+            : this.SpaceRequiredForBarVertically + this.BarSize;
+    }
+
     private get SpaceBetweenBarsHorizontally(): number {
         if (this.visualSettings.general.customBarSpacing.value) {
             return this.visualSettings.general.barSpacing.value;
@@ -781,6 +792,7 @@ export class BulletChart implements IVisual {
             visualSettings.general.barSize.value + this.SpaceBetweenBarsHorizontally,
             minSpaceForBar
         );
+        bulletModel.measureUnitsRowHeight = visualSettings.axis.measureUnits.value ? minSpaceForBar : 0;
 
         let legendWidth: number = 0;
         switch (LegendPosition[this.visualSettings.legend.position.value.value]) {
@@ -912,7 +924,7 @@ export class BulletChart implements IVisual {
             scale: scale,
             barIndex: idx,
             categoryLabel: category,
-            x: isVerticalOrientation ? (BulletChart.XMarginVertical + (this.SpaceRequiredForBarVertically + this.BarSize) * idx) : (isReversedOrientation ? BulletChart.XMarginHorizontalRight : BulletChart.XMarginHorizontalLeft),
+            x: isVerticalOrientation ? (BulletChart.XMarginVertical + this.BarStrideVertical * idx) : (isReversedOrientation ? BulletChart.XMarginHorizontalRight : BulletChart.XMarginHorizontalLeft),
             y: isVerticalOrientation ? (BulletChart.YMarginVertical) : (BulletChart.YMarginHorizontal + bulletModel.spaceRequiredForBarHorizontally * idx),
             xAxisProperties: xAxisProperties,
             key: selectionIdBuilder().createSelectionId().getKey(),
@@ -1197,27 +1209,11 @@ export class BulletChart implements IVisual {
 
             if (this.vertical) {
                 this.scrollContainer
-                    .attr("width", PixelConverter.toString(this.data.bars.length * (this.SpaceRequiredForBarVertically + this.BarSize) + BulletChart.XMarginVertical))
+                    .attr("width", PixelConverter.toString(this.data.bars.length * this.BarStrideVertical + BulletChart.XMarginVertical))
                     .attr("height", PixelConverter.toString(this.viewportScroll.height));
             } else {
                 this.scrollContainer
-                    .attr("height", () => {
-                        const verticalShift: number = BulletChart.YMarginHorizontal;
-                        const barsHeight: number = this.data.bars.length * this.data.spaceRequiredForBarHorizontally;
-
-                        let axisHeight: number = 0;
-                        if (this.settings.axis.axis.value) {
-                            axisHeight = BulletChart.AxisHeight;
-                            if (this.settings.syncAxis.showMainAxis.value) {
-                                const lastBarSpacing = this.SpaceBetweenBarsHorizontally;
-                                // Replace auto/custom spacing with fixed one
-                                axisHeight -= lastBarSpacing;
-                                axisHeight += BulletChart.MainAxisSpacing;
-                            }
-                        }
-
-                        return verticalShift + barsHeight + axisHeight
-                    })
+                    .attr("height", () => this.getHorizontalContentHeight())
                     .attr("width", PixelConverter.toString(this.viewportScroll.width));
             }
 
@@ -1234,6 +1230,24 @@ export class BulletChart implements IVisual {
             console.error(e);
             this.events.renderingFailed(options, e);
         }
+    }
+
+    /** The height ends at whatever is drawn below the last bar, so rows that fit don't scroll. */
+    private getHorizontalContentHeight(): number {
+        let axisExtent: number = 0;
+        if (this.settings.axis.axis.value) {
+            // Tick mark and padding (9px) plus the label, for large axis fonts.
+            axisExtent = Math.max(BulletChart.AxisHeight, 9 + PixelConverter.fromPointToPixel(this.settings.axis.axisFont.fontSize.value));
+            if (this.settings.syncAxis.showMainAxis.value) {
+                axisExtent += BulletChart.MainAxisSpacing;
+            }
+        }
+
+        const lastRowHeight: number = Math.max(this.BarSize + axisExtent, this.data.measureUnitsRowHeight);
+
+        return BulletChart.YMarginHorizontal
+            + Math.max(0, this.data.bars.length - 1) * this.data.spaceRequiredForBarHorizontally
+            + lastRowHeight;
     }
 
     private updateSubSelectionOutlines(options: VisualUpdateOptions) {

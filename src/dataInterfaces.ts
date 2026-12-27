@@ -60,6 +60,7 @@ export interface BulletChartModel {
     labelHeight: number;
     labelHeightTop: number;
     spaceRequiredForBarHorizontally: number;
+    measureUnitsRowHeight?: number;
     longestCategoryWidth: number;
     verticalExtraOffset: number;
 }

@@ -1,6 +1,7 @@
 ## 2.6.2
 ### Bug fixes
 * Fix legend underline color not matching the legend text color
+* Fix unnecessary scrollbars and wider vertical spacing introduced in 2.5.0
 
 ### Other
 * Update API to 5.11.2

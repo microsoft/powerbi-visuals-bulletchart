@@ -193,6 +193,31 @@ describe("BulletChart", () => {
             );
         });
 
+        it("horizontal content should end at the last bar's axis", () => {
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            const rects: Element[] = Array.from(visualBuilder.rangeRects);
+            const lastBarBottom: number = Math.max(...rects.map(
+                (e) => parseFloat(e.getAttribute("y")) + parseFloat(e.getAttribute("height"))));
+            const contentHeight: number = parseFloat(visualBuilder.mainElement.getAttribute("height"));
+
+            expect(contentHeight - lastBarBottom).toBeLessThanOrEqual(20);
+        });
+
+        it("vertical bars should be spaced by bar size plus default padding", () => {
+            dataView.metadata.objects = {
+                orientation: { orientation: BulletChartOrientation.VerticalTop },
+            };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            const xPositions: number[] = [...new Set(Array.from(visualBuilder.rangeRects)
+                .map((e: Element) => parseFloat(e.getAttribute("x"))))].sort((a, b) => a - b);
+
+            expect(xPositions[1] - xPositions[0]).toBe(100);
+            expect(parseFloat(visualBuilder.mainElement.getAttribute("width")))
+                .toBe(xPositions.length * 100 + 70);
+        });
+
         it("only defined ranges should be visible", (done) => {
             dataView = defaultDataViewBuilder.getDataView([
                 BulletChartData.ColumnCategory,
