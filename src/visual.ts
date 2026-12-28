@@ -163,6 +163,10 @@ export class BulletChart implements IVisual {
     // Room for the outlines of the last bar, which are stroked beyond the bar size.
     private static BottomStrokePadding: number = 1;
     private static AxisTickAndPadding: number = 9;
+    private static TickLabelGap: number = 5;
+    // Longer labels, such as huge numbers, are still cut.
+    private static MaxVerticalTickLabelWidth: number = 160;
+    private static DefaultUnitsFontSize: number = 9;
     private static FontFamily: string = "Segoe UI";
     private static LabelHeightRatio: number = 1.4;
     private static MeasureUnitVerticalShift: number = 12;
@@ -250,7 +254,22 @@ export class BulletChart implements IVisual {
             : this.SpaceRequiredForBarVertically + this.BarSize;
     }
 
+    /** Tick mark and padding plus the label, for large axis fonts. */
+    private get HorizontalAxisHeight(): number {
+        return Math.max(BulletChart.AxisHeight, BulletChart.AxisTickAndPadding + PixelConverter.fromPointToPixel(this.visualSettings.axis.axisFont.fontSize.value));
+    }
+
     private get SpaceBetweenBarsHorizontally(): number {
+        const hasAxisUnderEachBar: boolean = this.visualSettings.axis.axis.value
+            && !this.visualSettings.syncAxis.showMainAxis.value;
+
+        // An axis under a bar must not cover the next bar, however small the chosen spacing is.
+        return hasAxisUnderEachBar
+            ? Math.max(this.PreferredSpaceBetweenBarsHorizontally, this.HorizontalAxisHeight)
+            : this.PreferredSpaceBetweenBarsHorizontally;
+    }
+
+    private get PreferredSpaceBetweenBarsHorizontally(): number {
         if (this.visualSettings.general.customBarSpacing.value) {
             return this.visualSettings.general.barSpacing.value;
         }
@@ -666,7 +685,51 @@ export class BulletChart implements IVisual {
             bulletModel.bars.push(barData);
         }
 
+        if (isVerticalOrientation) {
+            this.layoutVerticalBars(bulletModel);
+        }
+
         return bulletModel;
+    }
+
+    /** Makes room on the left of each axis for its widest label. */
+    private layoutVerticalBars(model: BulletChartModel): void {
+        const { axis, syncAxis } = this.visualSettings;
+        model.verticalAxisMargin = BulletChart.XMarginVertical;
+        model.verticalBarStride = this.BarStrideVertical;
+
+        if (axis.axis.value) {
+            const labelWidths: number[] = model.bars.flatMap((bar: BarData) => bar.xAxisProperties.values.map((value) =>
+                TextMeasurementService.measureSvgTextWidth({
+                    ...BulletChart.getTextProperties(String(value), axis.axisFont.fontSize.value),
+                    fontFamily: axis.axisFont.fontFamily.value,
+                    fontWeight: axis.axisFont.bold.value ? "bold" : "normal",
+                    fontStyle: axis.axisFont.italic.value ? "italic" : "normal",
+                })));
+            const widest: number = Math.ceil(Math.min(Math.max(0, ...labelWidths), BulletChart.MaxVerticalTickLabelWidth));
+            const mainAxisOffset: number = syncAxis.showMainAxis.value ? BulletChart.MainAxisSpacing : 0;
+
+            model.verticalAxisMargin = Math.max(model.verticalAxisMargin, widest + BulletChart.VerticalAxisClipPadding + mainAxisOffset);
+            if (!syncAxis.showMainAxis.value) {
+                model.verticalBarStride = Math.max(model.verticalBarStride, this.BarSize + widest + BulletChart.AxisTickAndPadding);
+            }
+        }
+
+        model.bars.forEach((bar: BarData) => bar.x = model.verticalAxisMargin + model.verticalBarStride * bar.barIndex);
+    }
+
+    /**
+     * Horizontal measure units can use the whole category column. The margin after it
+     * is left for the first axis number, which is centered on the start of the bar.
+     */
+    private getHorizontalMeasureUnitsMaxWidth(model: BulletChartModel, reversed: boolean): number {
+        const { labels } = model.settings;
+        if (reversed || !labels.show.value) {
+            return BulletChart.MaxMeasureUnitWidth;
+        }
+
+        const columnWidth: number = labels.autoWidth.value ? model.longestCategoryWidth : labels.maxWidth.value;
+        return Math.max(BulletChart.MaxMeasureUnitWidth, columnWidth);
     }
 
     private calculateCategoryValueRange(length: number, categoricalValues: BulletChartValueColumns) {
@@ -767,7 +830,16 @@ export class BulletChart implements IVisual {
         isReversedOrientation: boolean,
     ): BulletChartModel {
 
-        const longestCategoryWidth = this.computeLongestCategoryWidth(categorical, categoricalValues, isVerticalOrientation, isReversedOrientation);
+        let longestCategoryWidth = this.computeLongestCategoryWidth(categorical, categoricalValues, isVerticalOrientation, isReversedOrientation);
+        // Measure units share the category column, so widen it for a units font larger than the default.
+        const { measureUnits, unitsFont } = visualSettings.axis;
+        if (!isVerticalOrientation && visualSettings.labels.show.value && visualSettings.labels.autoWidth.value
+            && measureUnits.value && unitsFont.fontSize.value > BulletChart.DefaultUnitsFontSize) {
+            const unitsWidth: number = TextMeasurementService.measureSvgTextWidth(
+                BulletChart.getTextProperties(measureUnits.value, unitsFont.fontSize.value));
+            const unitsWidthLimit: number = BulletChart.MaxLabelWidth * unitsFont.fontSize.value / BulletChart.DefaultUnitsFontSize;
+            longestCategoryWidth = Math.max(longestCategoryWidth, Math.ceil(Math.min(unitsWidth, unitsWidthLimit)));
+        }
         const bulletModel: BulletChartModel = <BulletChartModel>{
             settings: visualSettings,
             bars: [],
@@ -929,7 +1001,8 @@ export class BulletChart implements IVisual {
             scale: scale,
             barIndex: idx,
             categoryLabel: category,
-            x: isVerticalOrientation ? (BulletChart.XMarginVertical + this.BarStrideVertical * idx) : (isReversedOrientation ? BulletChart.XMarginHorizontalRight : BulletChart.XMarginHorizontalLeft),
+            // Vertical bars are placed by layoutVerticalBars, once every axis is known.
+            x: isReversedOrientation ? BulletChart.XMarginHorizontalRight : BulletChart.XMarginHorizontalLeft,
             y: isVerticalOrientation ? (BulletChart.YMarginVertical) : (BulletChart.YMarginHorizontal + bulletModel.spaceRequiredForBarHorizontally * idx),
             xAxisProperties: xAxisProperties,
             key: selectionIdBuilder().createSelectionId().getKey(),
@@ -1214,7 +1287,7 @@ export class BulletChart implements IVisual {
 
             if (this.vertical) {
                 this.scrollContainer
-                    .attr("width", PixelConverter.toString(this.data.bars.length * this.BarStrideVertical + BulletChart.XMarginVertical))
+                    .attr("width", PixelConverter.toString(this.data.bars.length * this.data.verticalBarStride + this.data.verticalAxisMargin))
                     .attr("height", PixelConverter.toString(this.viewportScroll.height));
             } else {
                 this.scrollContainer
@@ -1245,8 +1318,7 @@ export class BulletChart implements IVisual {
 
         let axisExtent: number = 0;
         if (this.settings.axis.axis.value) {
-            // Tick mark and padding plus the label, for large axis fonts.
-            axisExtent = Math.max(BulletChart.AxisHeight, BulletChart.AxisTickAndPadding + PixelConverter.fromPointToPixel(this.settings.axis.axisFont.fontSize.value));
+            axisExtent = this.HorizontalAxisHeight;
             if (this.settings.syncAxis.showMainAxis.value) {
                 axisExtent += BulletChart.MainAxisSpacing;
             }
@@ -1505,7 +1577,7 @@ export class BulletChart implements IVisual {
         this.drawAxisAndLabelsForHorizontalOrientation(model, reversed);
         const measureUnitsText = TextMeasurementService.getTailoredTextOrDefault(
             BulletChart.getTextProperties(model.settings.axis.measureUnits.value, model.settings.axis.unitsFont.fontSize.value),
-            BulletChart.MaxMeasureUnitWidth);
+            this.getHorizontalMeasureUnitsMaxWidth(model, reversed));
         // Draw measure label
         if (model.settings.axis.measureUnits.value) {
             barSelection
@@ -1640,7 +1712,7 @@ export class BulletChart implements IVisual {
                 .selectAll("g.axis > .tick text")
                 .call(
                     AxisHelper.LabelLayoutStrategy.clip,
-                    BulletChart.XMarginVertical - BulletChart.VerticalAxisClipPadding,
+                    model.verticalAxisMargin - BulletChart.VerticalAxisClipPadding,
                     TextMeasurementService.svgEllipsis
                 );
         }
@@ -1784,8 +1856,9 @@ export class BulletChart implements IVisual {
         const axisColor = this.settings.axis.axisColor.value.value;
         const barGroup = this.bulletGraphicsContext;
 
-        barGroup
-            .append("g")
+        const axisGroup = barGroup.append("g");
+
+        axisGroup
             .attr("transform", () => {
                 const xLocation: number = this.calculateXPosition(
                     bar,
@@ -1818,13 +1891,43 @@ export class BulletChart implements IVisual {
 
         barGroup.selectAll(".tick text").style("fill", axisColor);
 
-        barGroup
-            .selectAll(".tick text")
-            .call(
-                AxisHelper.LabelLayoutStrategy.clip,
-                bar.xAxisProperties.xLabelMaxWidth,
-                TextMeasurementService.svgEllipsis
-            );
+        this.fitHorizontalTickLabels(axisGroup, bar);
+    }
+
+    /** Shows fewer labels in full rather than cutting every label to the space between ticks. */
+    private fitHorizontalTickLabels(axisGroup: d3Selection<SVGGElement, null, HTMLElement, null>, bar: BarData): void {
+        const labels = axisGroup.selectAll<SVGTextElement, number>(".tick text");
+        const maxWidth: number = bar.xAxisProperties.xLabelMaxWidth;
+        const widths: number[] = labels.nodes().map((node: SVGTextElement) => node.getComputedTextLength());
+        const widest: number = Math.max(0, ...widths);
+
+        if (widest <= maxWidth) {
+            return;
+        }
+
+        if (widest > this.data.viewportLength) {
+            labels.call(AxisHelper.LabelLayoutStrategy.clip, maxWidth, TextMeasurementService.svgEllipsis);
+            return;
+        }
+
+        const ticks = labels.nodes()
+            .map((node: SVGTextElement, index: number) => ({ node, width: widths[index], position: bar.scale(d3Select<SVGTextElement, number>(node).datum()) }))
+            .sort((a, b) => a.position - b.position);
+        let occupiedUntil: number = -Infinity;
+
+        ticks.forEach(({ node, width, position }, index: number) => {
+            // The outer labels are turned inwards so they stay inside the axis.
+            const anchor: string = index === 0 ? "start" : index === ticks.length - 1 ? "end" : "middle";
+            const left: number = position - (anchor === "start" ? 0 : anchor === "end" ? width : width / 2);
+
+            if (left < occupiedUntil + BulletChart.TickLabelGap) {
+                node.textContent = "";
+                return;
+            }
+
+            node.style.textAnchor = anchor;
+            occupiedUntil = left + width;
+        });
     }
 
     private getGridStrokeStyleArray(): string | null {

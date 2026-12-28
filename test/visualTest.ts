@@ -288,6 +288,84 @@ describe("BulletChart", () => {
                 .toBe(xPositions.length * 100 + 70);
         });
 
+        const distinctPositions = (attribute: "x" | "y"): number[] => [...new Set(Array.from(visualBuilder.rangeRects)
+            .map((e: Element) => parseFloat(e.getAttribute(attribute))))].sort((a, b) => a - b);
+
+        const tickTexts = (): string[] => Array.from(visualBuilder.axis[0].querySelectorAll(".tick text"))
+            .map((e: Element) => e.textContent)
+            .filter(Boolean);
+
+        it("small custom spacing should not let an axis cover the next horizontal bar", () => {
+            dataView.metadata.objects = {
+                general: { customBarSpacing: true, barSpacing: 5, barSize: 25 },
+            };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            const yPositions: number[] = distinctPositions("y");
+
+            expect(yPositions[1] - yPositions[0]).toBe(25 + 20);
+        });
+
+        it("small custom spacing should leave room for each vertical axis", () => {
+            dataView.metadata.objects = {
+                orientation: { orientation: BulletChartOrientation.VerticalTop },
+                general: { customBarSpacing: true, barSpacing: 5, barSize: 25 },
+            };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            const xPositions: number[] = distinctPositions("x");
+            const widestLabel: number = Math.max(...Array.from(visualBuilder.element.querySelectorAll(".axis .tick text"))
+                .map((e: SVGTextElement) => e.getComputedTextLength()));
+
+            expect(xPositions[1] - xPositions[0]).toBeGreaterThanOrEqual(25 + widestLabel);
+        });
+
+        it("large axis font should show whole horizontal tick labels", () => {
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+            const allLabels: string[] = tickTexts();
+
+            dataView.metadata.objects = { axis: { axisFont: undefined, axisFontSize: 30 } };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+            const largeLabels: string[] = tickTexts();
+
+            expect(largeLabels.length).toBeGreaterThan(0);
+            expect(largeLabels.filter((text: string) => text.includes("..."))).toEqual([]);
+        });
+
+        it("large axis font should widen the space beside vertical bars", () => {
+            dataView.metadata.objects = {
+                orientation: { orientation: BulletChartOrientation.VerticalTop },
+                axis: { axisFontSize: 30 },
+            };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            expect(tickTexts().filter((text: string) => text.includes("..."))).toEqual([]);
+            expect(distinctPositions("x")[0]).toBeGreaterThan(70);
+        });
+
+        it("measure units should use the whole category column", () => {
+            dataView.metadata.objects = { axis: { measureUnits: "USD millions" } };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+            const units: SVGTextElement = visualBuilder.measureUnits[0] as unknown as SVGTextElement;
+
+            expect(units.textContent).toBe("USD millions");
+            expect(units.getBoundingClientRect().right)
+                .toBeLessThanOrEqual(visualBuilder.rangeRects[0].getBoundingClientRect().left);
+        });
+
+        it("large units font should widen the automatic category column", () => {
+            const objects = { labels: { autoWidth: true }, axis: { measureUnits: "USD millions" } };
+            dataView.metadata.objects = objects;
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+            const defaultBarStart: number = distinctPositions("x")[0];
+
+            dataView.metadata.objects = { ...objects, axis: { ...objects.axis, unitsFontSize: 27 } };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            expect(distinctPositions("x")[0]).toBeGreaterThan(defaultBarStart);
+            expect(visualBuilder.measureUnits[0].textContent).toBe("USD millions");
+        });
+
         it("only defined ranges should be visible", (done) => {
             dataView = defaultDataViewBuilder.getDataView([
                 BulletChartData.ColumnCategory,
