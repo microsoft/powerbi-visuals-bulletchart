@@ -326,6 +326,16 @@ export class BulletChart implements IVisual {
         };
     }
 
+    /** Measure units are measured with the font they are drawn with. */
+    private static getUnitsTextProperties({ measureUnits, unitsFont }: BulletChartSettingsModel["axis"]): TextProperties {
+        return {
+            ...BulletChart.getTextProperties(measureUnits.value, unitsFont.fontSize.value),
+            fontFamily: unitsFont.fontFamily.value,
+            fontWeight: unitsFont.bold.value ? "bold" : "normal",
+            fontStyle: unitsFont.italic.value ? "italic" : "normal",
+        };
+    }
+
     private addItems(
         anyRangeIsDefined: boolean,
         bulletModel: BulletChartModel,
@@ -837,7 +847,7 @@ export class BulletChart implements IVisual {
         if (!isVerticalOrientation && visualSettings.labels.show.value && visualSettings.labels.autoWidth.value
             && measureUnits.value && unitsFont.fontSize.value > BulletChart.DefaultUnitsFontSize) {
             const unitsWidth: number = TextMeasurementService.measureSvgTextWidth(
-                BulletChart.getTextProperties(measureUnits.value, unitsFont.fontSize.value));
+                BulletChart.getUnitsTextProperties(visualSettings.axis));
             const unitsWidthLimit: number = BulletChart.MaxLabelWidth * unitsFont.fontSize.value / BulletChart.DefaultUnitsFontSize;
             longestCategoryWidth = Math.max(longestCategoryWidth, Math.ceil(Math.min(unitsWidth, unitsWidthLimit)));
         }
@@ -1577,7 +1587,7 @@ export class BulletChart implements IVisual {
 
         this.drawAxisAndLabelsForHorizontalOrientation(model, reversed);
         const measureUnitsText = TextMeasurementService.getTailoredTextOrDefault(
-            BulletChart.getTextProperties(model.settings.axis.measureUnits.value, model.settings.axis.unitsFont.fontSize.value),
+            BulletChart.getUnitsTextProperties(model.settings.axis),
             this.getHorizontalMeasureUnitsMaxWidth(model, reversed));
         // Draw measure label
         if (model.settings.axis.measureUnits.value) {
@@ -2082,7 +2092,7 @@ export class BulletChart implements IVisual {
         const labelsStartPos: number = BulletChart.YMarginVertical + (reversed ? model.viewportLength + BulletChart.MainAxisSpacing : 0) + this.data.labelHeightTop;
         this.drawAxisAndLabelsForVerticalOrientation(model, reversed, labelsStartPos);
         const measureUnitsText: string = TextMeasurementService.getTailoredTextOrDefault(
-            BulletChart.getTextProperties(model.settings.axis.measureUnits.value, model.settings.axis.unitsFont.fontSize.value),
+            BulletChart.getUnitsTextProperties(model.settings.axis),
             BulletChart.MaxMeasureUnitWidth);
 
         // Draw measure label

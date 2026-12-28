@@ -364,6 +364,19 @@ describe("BulletChart", () => {
             expect(visualBuilder.measureUnits[0].textContent).toBe("USD millions");
         });
 
+        it("measure units should be measured with their own font", () => {
+            // "i" is far wider in Courier New than in the default font.
+            const measureUnits: string = "i".repeat(10);
+            const unitsFont = { unitsFont: undefined, unitsFontFamily: "Courier New", unitsFontSize: 20 };
+            dataView.metadata.objects = { labels: { autoWidth: true }, axis: { measureUnits, ...unitsFont } };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+            const units: SVGTextElement = visualBuilder.measureUnits[0] as unknown as SVGTextElement;
+
+            expect(units.textContent).toBe(measureUnits);
+            expect(units.getBoundingClientRect().right)
+                .toBeLessThanOrEqual(visualBuilder.rangeRects[0].getBoundingClientRect().left);
+        });
+
         it("horizontal tick labels should not pass the ends of the axis", () => {
             const outside: string[] = [];
 
