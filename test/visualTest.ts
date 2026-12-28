@@ -353,6 +353,43 @@ describe("BulletChart", () => {
                 .toBeLessThanOrEqual(visualBuilder.rangeRects[0].getBoundingClientRect().left);
         });
 
+        it("reversed measure units should use the automatic category column", () => {
+            dataView.metadata.objects = {
+                orientation: { orientation: BulletChartOrientation.HorizontalRight },
+                labels: { autoWidth: true },
+                axis: { measureUnits: "USD millions", unitsFontSize: 20 },
+            };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            expect(visualBuilder.measureUnits[0].textContent).toBe("USD millions");
+        });
+
+        it("horizontal tick labels should not pass the ends of the axis", () => {
+            const outside: string[] = [];
+
+            for (const axisFontSize of [20, 30, 40]) {
+                for (let width: number = 150; width <= 600; width += 10) {
+                    dataView.metadata.objects = { axis: { axisFont: undefined, axisFontSize } };
+                    visualBuilder.viewport = { height: 500, width };
+                    visualBuilder.updateFlushAllD3Transitions(dataView);
+
+                    visualBuilder.element.querySelectorAll(".axis").forEach((axis: SVGGElement) => {
+                        const domain: DOMRect = axis.querySelector(".domain").getBoundingClientRect();
+                        axis.querySelectorAll(".tick text").forEach((label: SVGTextElement) => {
+                            const box: DOMRect = label.getBoundingClientRect();
+                            const isShownInFull: boolean = !!label.textContent && !label.textContent.includes("...");
+                            if (isShownInFull && label.style.textAnchor && box.width <= domain.width
+                                && (box.left < domain.left - 2 || box.right > domain.right + 2)) {
+                                outside.push(`${axisFontSize}pt ${width}px ${label.textContent}`);
+                            }
+                        });
+                    });
+                }
+            }
+
+            expect(outside).toEqual([]);
+        });
+
         it("large units font should widen the automatic category column", () => {
             const objects = { labels: { autoWidth: true }, axis: { measureUnits: "USD millions" } };
             dataView.metadata.objects = objects;

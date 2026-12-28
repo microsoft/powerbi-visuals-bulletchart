@@ -721,10 +721,11 @@ export class BulletChart implements IVisual {
     /**
      * Horizontal measure units can use the whole category column. The margin after it
      * is left for the first axis number, which is centered on the start of the bar.
+     * Reversed charts with a manual width keep the default limit.
      */
     private getHorizontalMeasureUnitsMaxWidth(model: BulletChartModel, reversed: boolean): number {
         const { labels } = model.settings;
-        if (reversed || !labels.show.value) {
+        if (!labels.show.value || (reversed && !labels.autoWidth.value)) {
             return BulletChart.MaxMeasureUnitWidth;
         }
 
@@ -1920,7 +1921,9 @@ export class BulletChart implements IVisual {
             const anchor: string = index === 0 ? "start" : index === ticks.length - 1 ? "end" : "middle";
             const left: number = position - (anchor === "start" ? 0 : anchor === "end" ? width : width / 2);
 
-            if (left < occupiedUntil + BulletChart.TickLabelGap) {
+            const isOutsideAxis: boolean = left < -1 || left + width > this.data.viewportLength + 1;
+
+            if (isOutsideAxis || left < occupiedUntil + BulletChart.TickLabelGap) {
                 node.textContent = "";
                 return;
             }
