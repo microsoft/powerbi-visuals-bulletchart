@@ -193,6 +193,229 @@ describe("BulletChart", () => {
             );
         });
 
+        it("horizontal content should end at the last bar's axis", () => {
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            const rects: Element[] = Array.from(visualBuilder.rangeRects);
+            const lastBarBottom: number = Math.max(...rects.map(
+                (e) => parseFloat(e.getAttribute("y")) + parseFloat(e.getAttribute("height"))));
+            const contentHeight: number = parseFloat(visualBuilder.mainElement.getAttribute("height"));
+            const svgTop: number = visualBuilder.mainElement.getBoundingClientRect().top;
+            const lastAxisBottom: number = Math.max(...Array.from(visualBuilder.mainElement.querySelectorAll("g.axis"))
+                .map((e) => e.getBoundingClientRect().bottom - svgTop));
+
+            expect(contentHeight).toBeGreaterThanOrEqual(lastAxisBottom);
+            expect(contentHeight - lastBarBottom).toBeLessThanOrEqual(20);
+        });
+
+        [
+            { name: "second target markers", selector: "line.target2", labels: { show: false } },
+            { name: "category labels", selector: "text.categoryLabel", labels: { fontSize: 30 } },
+        ].forEach(({ name, selector, labels }) => {
+            it(`horizontal content should not clip ${name} below a thin bar`, () => {
+                dataView.metadata.objects = {
+                    axis: { axis: false },
+                    general: { barSize: 1 },
+                    values: { targetValue2: 5 },
+                    labels,
+                };
+                visualBuilder.updateFlushAllD3Transitions(dataView);
+
+                const contentHeight: number = parseFloat(visualBuilder.mainElement.getAttribute("height"));
+                const elements: SVGGraphicsElement[] = Array.from(visualBuilder.mainElement.querySelectorAll(selector));
+                const lowestBottom: number = Math.max(...elements.map((e) => e.getBBox().y + e.getBBox().height));
+
+                expect(elements.length).toBeGreaterThan(0);
+                expect(contentHeight).toBeGreaterThanOrEqual(lowestBottom);
+            });
+        });
+
+        it("horizontal content should include the high contrast outline of the last bar", () => {
+            visualBuilder.visualHost.colorPalette.isHighContrast = true;
+            visualBuilder.visualHost.colorPalette.background = { value: "#000000" };
+            visualBuilder.visualHost.colorPalette.foreground = { value: "#ff00ff" };
+            dataView.metadata.objects = { axis: { axis: false }, labels: { show: false } };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            const contentHeight: number = parseFloat(visualBuilder.mainElement.getAttribute("height"));
+            const lastBarBottom: number = Math.max(...Array.from(visualBuilder.rangeRects).map(
+                (e: Element) => parseFloat(e.getAttribute("y")) + parseFloat(e.getAttribute("height"))));
+
+            expect(contentHeight).toBeGreaterThanOrEqual(lastBarBottom + 0.5);
+        });
+
+        it("horizontal content should not reserve space for an absent second target marker", () => {
+            dataView.metadata.objects = {
+                axis: { axis: false },
+                general: { barSize: 1 },
+                labels: { show: false },
+            };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            const contentHeight: number = parseFloat(visualBuilder.mainElement.getAttribute("height"));
+            const lastBarBottom: number = Math.max(...Array.from(visualBuilder.rangeRects).map(
+                (e: Element) => parseFloat(e.getAttribute("y")) + parseFloat(e.getAttribute("height"))));
+
+            const valueBottom: number = Math.max(...Array.from(visualBuilder.valueRects).map(
+                (e: Element) => parseFloat(e.getAttribute("y")) + parseFloat(e.getAttribute("height"))
+                    + parseFloat(getComputedStyle(e).strokeWidth) / 2));
+
+            expect(visualBuilder.mainElement.querySelectorAll("line.target2").length).toBe(0);
+            expect(contentHeight).toBeGreaterThanOrEqual(valueBottom);
+            expect(contentHeight).toBeLessThanOrEqual(lastBarBottom + 1);
+        });
+
+        it("horizontal content should have no height when there are no bars", () => {
+            dataView.categorical.categories[0].values = [];
+            dataView.categorical.values.forEach((column) => column.values = []);
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            expect(visualBuilder.rangeRects.length).toBe(0);
+            expect(parseFloat(visualBuilder.mainElement.getAttribute("height"))).toBe(0);
+        });
+
+        it("vertical bars should be spaced by bar size plus default padding", () => {
+            dataView.metadata.objects = {
+                orientation: { orientation: BulletChartOrientation.VerticalTop },
+            };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            const xPositions: number[] = [...new Set(Array.from(visualBuilder.rangeRects)
+                .map((e: Element) => parseFloat(e.getAttribute("x"))))].sort((a, b) => a - b);
+
+            expect(xPositions[1] - xPositions[0]).toBe(100);
+            expect(parseFloat(visualBuilder.mainElement.getAttribute("width")))
+                .toBe(xPositions.length * 100 + 70);
+        });
+
+        const distinctPositions = (attribute: "x" | "y"): number[] => [...new Set(Array.from(visualBuilder.rangeRects)
+            .map((e: Element) => parseFloat(e.getAttribute(attribute))))].sort((a, b) => a - b);
+
+        const tickTexts = (): string[] => Array.from(visualBuilder.axis[0].querySelectorAll(".tick text"))
+            .map((e: Element) => e.textContent)
+            .filter(Boolean);
+
+        it("small custom spacing should not let an axis cover the next horizontal bar", () => {
+            dataView.metadata.objects = {
+                general: { customBarSpacing: true, barSpacing: 5, barSize: 25 },
+            };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            const yPositions: number[] = distinctPositions("y");
+
+            expect(yPositions[1] - yPositions[0]).toBe(25 + 20);
+        });
+
+        it("small custom spacing should leave room for each vertical axis", () => {
+            dataView.metadata.objects = {
+                orientation: { orientation: BulletChartOrientation.VerticalTop },
+                general: { customBarSpacing: true, barSpacing: 5, barSize: 25 },
+            };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            const xPositions: number[] = distinctPositions("x");
+            const widestLabel: number = Math.max(...Array.from(visualBuilder.element.querySelectorAll(".axis .tick text"))
+                .map((e: SVGTextElement) => e.getComputedTextLength()));
+
+            expect(xPositions[1] - xPositions[0]).toBeGreaterThanOrEqual(25 + widestLabel);
+        });
+
+        it("large axis font should show whole horizontal tick labels", () => {
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+            const allLabels: string[] = tickTexts();
+
+            dataView.metadata.objects = { axis: { axisFont: undefined, axisFontSize: 30 } };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+            const largeLabels: string[] = tickTexts();
+
+            expect(largeLabels.length).toBeGreaterThan(0);
+            expect(largeLabels.filter((text: string) => text.includes("..."))).toEqual([]);
+        });
+
+        it("large axis font should widen the space beside vertical bars", () => {
+            dataView.metadata.objects = {
+                orientation: { orientation: BulletChartOrientation.VerticalTop },
+                axis: { axisFontSize: 30 },
+            };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            expect(tickTexts().filter((text: string) => text.includes("..."))).toEqual([]);
+            expect(distinctPositions("x")[0]).toBeGreaterThan(70);
+        });
+
+        it("measure units should use the whole category column", () => {
+            dataView.metadata.objects = { axis: { measureUnits: "USD millions" } };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+            const units: SVGTextElement = visualBuilder.measureUnits[0] as unknown as SVGTextElement;
+
+            expect(units.textContent).toBe("USD millions");
+            expect(units.getBoundingClientRect().right)
+                .toBeLessThanOrEqual(visualBuilder.rangeRects[0].getBoundingClientRect().left);
+        });
+
+        it("reversed measure units should use the automatic category column", () => {
+            dataView.metadata.objects = {
+                orientation: { orientation: BulletChartOrientation.HorizontalRight },
+                labels: { autoWidth: true },
+                axis: { measureUnits: "USD millions", unitsFontSize: 20 },
+            };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            expect(visualBuilder.measureUnits[0].textContent).toBe("USD millions");
+        });
+
+        it("measure units should be measured with their own font", () => {
+            // "i" is far wider in Courier New than in the default font.
+            const measureUnits: string = "i".repeat(10);
+            const unitsFont = { unitsFont: undefined, unitsFontFamily: "Courier New", unitsFontSize: 20 };
+            dataView.metadata.objects = { labels: { autoWidth: true }, axis: { measureUnits, ...unitsFont } };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+            const units: SVGTextElement = visualBuilder.measureUnits[0] as unknown as SVGTextElement;
+
+            expect(units.textContent).toBe(measureUnits);
+            expect(units.getBoundingClientRect().right)
+                .toBeLessThanOrEqual(visualBuilder.rangeRects[0].getBoundingClientRect().left);
+        });
+
+        it("horizontal tick labels should not pass the ends of the axis", () => {
+            const outside: string[] = [];
+
+            for (const axisFontSize of [20, 30, 40]) {
+                for (let width: number = 150; width <= 600; width += 10) {
+                    dataView.metadata.objects = { axis: { axisFont: undefined, axisFontSize } };
+                    visualBuilder.viewport = { height: 500, width };
+                    visualBuilder.updateFlushAllD3Transitions(dataView);
+
+                    visualBuilder.element.querySelectorAll(".axis").forEach((axis: SVGGElement) => {
+                        const domain: DOMRect = axis.querySelector(".domain").getBoundingClientRect();
+                        axis.querySelectorAll(".tick text").forEach((label: SVGTextElement) => {
+                            const box: DOMRect = label.getBoundingClientRect();
+                            const isShownInFull: boolean = !!label.textContent && !label.textContent.includes("...");
+                            if (isShownInFull && label.style.textAnchor && box.width <= domain.width
+                                && (box.left < domain.left - 2 || box.right > domain.right + 2)) {
+                                outside.push(`${axisFontSize}pt ${width}px ${label.textContent}`);
+                            }
+                        });
+                    });
+                }
+            }
+
+            expect(outside).toEqual([]);
+        });
+
+        it("large units font should widen the automatic category column", () => {
+            const objects = { labels: { autoWidth: true }, axis: { measureUnits: "USD millions" } };
+            dataView.metadata.objects = objects;
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+            const defaultBarStart: number = distinctPositions("x")[0];
+
+            dataView.metadata.objects = { ...objects, axis: { ...objects.axis, unitsFontSize: 27 } };
+            visualBuilder.updateFlushAllD3Transitions(dataView);
+
+            expect(distinctPositions("x")[0]).toBeGreaterThan(defaultBarStart);
+            expect(visualBuilder.measureUnits[0].textContent).toBe("USD millions");
+        });
+
         it("only defined ranges should be visible", (done) => {
             dataView = defaultDataViewBuilder.getDataView([
                 BulletChartData.ColumnCategory,
