@@ -162,6 +162,7 @@ export class BulletChart implements IVisual {
     private static SecondTargetLineSize: number = 7;
     // Room for the outlines of the last bar, which are stroked beyond the bar size.
     private static BottomStrokePadding: number = 1;
+    private static AxisTickAndPadding: number = 9;
     private static FontFamily: string = "Segoe UI";
     private static LabelHeightRatio: number = 1.4;
     private static MeasureUnitVerticalShift: number = 12;
@@ -238,6 +239,8 @@ export class BulletChart implements IVisual {
 
     private get BarStrideVertical(): number {
         // In the default layout the padding already leaves room for the bar itself.
+        // With the axis hidden or "show main axis" on, the bar size is counted twice on purpose,
+        // so the gap stays barSize + BarPaddingVerticalShort, as before.
         const isDefaultLayout: boolean = !this.visualSettings.general.customBarSpacing.value
             && this.visualSettings.axis.axis.value
             && !this.visualSettings.syncAxis.showMainAxis.value;
@@ -1242,8 +1245,8 @@ export class BulletChart implements IVisual {
 
         let axisExtent: number = 0;
         if (this.settings.axis.axis.value) {
-            // Tick mark and padding (9px) plus the label, for large axis fonts.
-            axisExtent = Math.max(BulletChart.AxisHeight, 9 + PixelConverter.fromPointToPixel(this.settings.axis.axisFont.fontSize.value));
+            // Tick mark and padding plus the label, for large axis fonts.
+            axisExtent = Math.max(BulletChart.AxisHeight, BulletChart.AxisTickAndPadding + PixelConverter.fromPointToPixel(this.settings.axis.axisFont.fontSize.value));
             if (this.settings.syncAxis.showMainAxis.value) {
                 axisExtent += BulletChart.MainAxisSpacing;
             }
